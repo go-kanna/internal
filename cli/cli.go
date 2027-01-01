@@ -88,7 +88,11 @@ func Tags(fs *flag.FlagSet, tags *string) {
 // Main runs the command on the command line, reporting to stdout and stderr,
 // and returns the code to exit with.
 func (c Command[C]) Main(args []string) int {
-	return c.Exec(Env{Out: os.Stdout, Err: os.Stderr, Getenv: os.Getenv}, args)
+	env := Env{Out: os.Stdout, Err: os.Stderr, Getenv: os.Getenv}
+	if c.Deps != nil && len(args) == 1 && args[0] == deps.BatchFlag {
+		return c.Batch(env, os.Stdin)
+	}
+	return c.Exec(env, args)
 }
 
 // Exec runs the command with args, the arguments after its name, in env.
@@ -99,6 +103,10 @@ func (c Command[C]) Main(args []string) int {
 // otherwise. A command with Deps has -deps too, which prints its report as JSON
 // and generates nothing.
 func (c Command[C]) Exec(env Env, args []string) int {
+	return c.exec(env, args, false)
+}
+
+func (c Command[C]) exec(env Env, args []string, readOnly bool) int {
 	fs := flag.NewFlagSet(c.Name, flag.ContinueOnError)
 	fs.SetOutput(env.Err)
 	// Exec prints the usage itself, knowing whether it answers -h, on stdout,
@@ -153,6 +161,11 @@ func (c Command[C]) Exec(env Env, args []string) int {
 	if err != nil {
 		fmt.Fprintf(env.Err, "%s: %v\n", c.Name, err)
 		return ExitFailure
+	}
+
+	if readOnly && !plan && !check {
+		fmt.Fprintf(env.Err, "%s: a run of %s needs -deps or -check\n", c.Name, deps.BatchFlag)
+		return ExitUsage
 	}
 
 	if plan {

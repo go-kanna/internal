@@ -125,6 +125,9 @@ const mode = packages.NeedName |
 // the generator that wrote it sets aside the others' output and writes its own
 // again on its run, so go generate ./... gets through a rename.
 func Load(patterns []string, cfg Config) (Set, error) {
+	if set, ok := loadTogether(patterns, cfg); ok {
+		return set, nil
+	}
 	set, err := load(patterns, cfg, nil)
 	if err != nil {
 		return set, err
